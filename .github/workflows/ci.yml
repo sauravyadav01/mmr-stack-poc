@@ -1,0 +1,62 @@
+name: MMR Stack Integration CI (PoC)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    container:
+      image: osrf/ros:humble-desktop
+
+    steps:
+      - name: Checkout Umbrella PoC Repo
+        uses: actions/checkout@v4
+
+      - name: Install Workspace Tools
+        shell: bash
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git \
+            python3-vcstool \
+            python3-rosdep \
+            python3-colcon-common-extensions
+
+      - name: Import Pilot Repositories via vcstool
+        shell: bash
+        run: |
+          mkdir -p ws/src
+          vcs import ws/src < mmr.repos --recursive
+          echo "--- Imported repositories ---"
+          ls -la ws/src
+
+      - name: Install ROS & System Dependencies (rosdep)
+        shell: bash
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          test -f /etc/ros/rosdep/sources.list.d/20-default.list || rosdep init
+          rosdep update
+          rosdep install --from-paths ws/src --ignore-src -r -y --rosdistro "${ROS_DISTRO}"
+
+      - name: Build Full Workspace (colcon)
+        shell: bash
+        run: |
+          source "/opt/ros/${ROS_DISTRO}/setup.bash"
+          cd ws
+          colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
+
+      - name: Run Package Tests & Linter Report (Non-Blocking)
+        continue-on-error: true
+        shell: bash
+        run: |
+          source "/opt/ros/${ROS_DISTRO}/setup.bash"
+          cd ws
+          source install/setup.bash
+          colcon test --event-handlers console_direct+
+          colcon test-result --verbose

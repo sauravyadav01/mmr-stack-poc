@@ -1,0 +1,13 @@
+repositories:
+  gazebo-sim:
+    type: git
+    url: https://github.com/MMR-Electric-Driverless/gazebo-sim.git
+    version: main
+  pcl-filter:
+    type: git
+    url: https://github.com/MMR-Electric-Driverless/pcl-filter.git
+    version: main
+  fast_LIMO:
+    type: git
+    url: https://github.com/MMR-Electric-Driverless/fast_LIMO.git
+    version: ros2-humble
